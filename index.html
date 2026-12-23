@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Merry Christmas ✨</title>
+<title>Gửi ngoại lệ của tôi 🎄✨</title>
+<meta property="og:title" content="Merry Christmas — Gửi ngoại lệ của tôi ✨" />
+<meta property="og:description" content="Một món quà Giáng sinh nhỏ kèm giai điệu dành riêng cho bạn." />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -30,18 +32,23 @@
   }
   .controls {
     position: absolute;
-    right: 14px;
-    top: 14px;
+    right: 12px;
+    top: 12px;
     display: flex;
-    gap: 8px;
+    gap: 7px;
     z-index: 10;
-    opacity: 0.72;
-    transition: opacity 0.25s ease;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .controls.visible {
+    opacity: 0.78;
+    pointer-events: auto;
   }
   .controls:hover { opacity: 1; }
   .btn {
-    border: 1px solid rgba(180, 210, 255, 0.25);
-    background: rgba(14, 20, 34, 0.62);
+    border: 1px solid rgba(180, 210, 255, 0.28);
+    background: rgba(14, 20, 34, 0.65);
     color: #e6f1ff;
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
@@ -52,35 +59,130 @@
     user-select: none;
     transition: transform 0.15s ease, background 0.2s ease;
   }
-  .btn:hover { background: rgba(34, 52, 82, 0.85); transform: scale(1.05); }
-  .btn.active { border-color: rgba(104, 232, 214, 0.7); color: #7ef7eb; }
+  .btn:hover { background: rgba(34, 52, 82, 0.88); transform: scale(1.05); }
+  .btn.active { border-color: rgba(104, 232, 214, 0.75); color: #7ef7eb; }
+  @keyframes musicPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(104, 232, 214, 0.42); }
+    50% { box-shadow: 0 0 14px 3px rgba(104, 232, 214, 0.22); }
+  }
+  .btn.playing { animation: musicPulse 1.8s infinite ease-in-out; }
+
+  /* Màn hình mở đầu để mở khóa âm thanh trên điện thoại */
+  .splash {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 28px;
+    text-align: center;
+    background: radial-gradient(circle at 50% 42%, rgba(22, 54, 68, 0.42), rgba(4, 7, 14, 0.76) 72%);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: opacity 0.65s ease;
+  }
+  .splash.hide { opacity: 0; pointer-events: none; }
+  .splash-tag {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(162, 238, 232, 0.88);
+  }
+  .splash-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: clamp(21px, 5.4vw, 27px);
+    line-height: 1.4;
+    color: #f7fbff;
+    text-shadow: 0 2px 18px rgba(126, 247, 235, 0.3);
+  }
+  .splash-sub {
+    font-size: 12px;
+    line-height: 1.55;
+    color: rgba(210, 224, 245, 0.78);
+    max-width: 260px;
+  }
+  .open-btn {
+    margin-top: 6px;
+    border: 1px solid rgba(154, 247, 238, 0.55);
+    background: linear-gradient(135deg, rgba(229, 64, 86, 0.92), rgba(255, 118, 128, 0.88));
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(235, 58, 86, 0.42), 0 0 20px rgba(110, 236, 226, 0.2);
+    transition: transform 0.18s ease, box-shadow 0.2s ease;
+  }
+  .open-btn:active { transform: scale(0.96); }
+  .open-btn:hover { transform: scale(1.04); }
+  .silent-btn {
+    background: none;
+    border: none;
+    color: rgba(190, 206, 230, 0.65);
+    font-size: 11px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 4px 8px;
+  }
+  .silent-btn:hover { color: #e2efff; }
 </style>
 </head>
 <body>
 <div class="stage">
   <canvas id="scene"></canvas>
-  <div class="controls">
+
+  <!-- Tệp âm thanh thật đặt cùng thư mục với index.html (nhac.mp3 hoặc nhac.m4a) -->
+  <audio id="bgm" loop preload="auto" playsinline>
+    <source src="nhac.mp3" type="audio/mpeg" />
+    <source src="nhac.m4a" type="audio/mp4" />
+  </audio>
+
+  <div class="controls" id="controls">
     <button class="btn" id="btnReplay" title="Xem lại từ đầu">↻</button>
     <button class="btn" id="btnPause" title="Tạm dừng / Tiếp tục">⏸</button>
     <button class="btn" id="btnCode" title="Ẩn / Hiện khung code">{ }</button>
-    <button class="btn" id="btnMusic" title="Bật / Tắt nhạc hộp">♪</button>
+    <button class="btn" id="btnMusic" title="Bật / Tắt nhạc">♪</button>
+  </div>
+
+  <div class="splash" id="splash">
+    <div class="splash-tag">Merry Christmas</div>
+    <div class="splash-title" id="splashTitle">Gửi “ngoại lệ của tôi” ✨</div>
+    <div class="splash-sub">Nhớ bật loa trước khi mở món quà Giáng sinh nhỏ này nhé.</div>
+    <button class="open-btn" id="btnOpen">Mở thiệp &amp; Bật nhạc ♪</button>
+    <button class="silent-btn" id="btnSilent">Xem không bật nhạc</button>
   </div>
 </div>
 
 <script>
 (() => {
-  // Đọc tham số cá nhân hóa từ URL
+  // Đọc tham số cá nhân hóa từ URL (mặc định: "ngoại lệ của tôi")
   const params = new URLSearchParams(window.location.search);
-  const RECIPIENT = (params.get("to") || "To").trim() || "To";
-  const BUBBLE_MSG = (params.get("msg") || "To Boo").trim() || "To Boo";
+  const BADGE_LABEL = (params.get("label") || "Gửi").trim();
+  const RECIPIENT = (params.get("to") || "ngoại lệ của tôi").trim() || "ngoại lệ của tôi";
+  const CUSTOM_MSG = params.get("msg");
+  const BUBBLE_MSG = (CUSTOM_MSG || "Gửi ngoại lệ của tôi").trim() || "Gửi ngoại lệ của tôi";
+  const SHOW_HEART = !CUSTOM_MSG;
   let showCode = params.get("nocode") !== "1";
+
+  const splashTitle = document.getElementById("splashTitle");
+  if (params.get("to")) {
+    splashTitle.textContent = `${BADGE_LABEL} “${RECIPIENT}” ✨`;
+    document.title = `${BADGE_LABEL} ${RECIPIENT} 🎄✨`;
+  }
 
   const W = 540, H = 960;
   const SCENE_H = 680, PANEL_H = H - SCENE_H;
   const COLS = 90, ROWS = 68;
   const CW = 6, CH = 10;
   const GROUND_Y = 602;
-  const DURATION = 26.0;
 
   const canvas = document.getElementById("scene");
   const ctx = canvas.getContext("2d");
@@ -89,7 +191,7 @@
   canvas.height = H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Canvas phụ để tạo hiệu ứng bloom/glow 2 lớp mượt trên mọi trình duyệt
+  // Canvas phụ tạo bloom/glow 2 lớp
   const glowSrc = document.createElement("canvas");
   glowSrc.width = W; glowSrc.height = SCENE_H;
   const gCtx = glowSrc.getContext("2d");
@@ -102,7 +204,7 @@
   glowTiny.width = Math.round(W / 6); glowTiny.height = Math.round(SCENE_H / 6);
   const gtCtx = glowTiny.getContext("2d");
 
-  // Nền trời sao tạo sẵn một lần
+  // Nền trời đêm tạo sẵn
   const bgCanvas = document.createElement("canvas");
   bgCanvas.width = W; bgCanvas.height = SCENE_H;
   const bCtx = bgCanvas.getContext("2d");
@@ -121,9 +223,7 @@
 
     bCtx.fillStyle = "rgba(170, 210, 240, 0.045)";
     for (let y = 0; y < SCENE_H; y += 6) {
-      for (let x = 0; x < W; x += 6) {
-        bCtx.fillRect(x, y, 1, 1);
-      }
+      for (let x = 0; x < W; x += 6) bCtx.fillRect(x, y, 1, 1);
     }
   })();
 
@@ -210,7 +310,7 @@
     "    self.tree.crown(t, chars, ink, glow)",
     "    scene = self.card.draw(self.render(*self.layers), t)",
     "    if t >= 17.0:",
-    "        draw_boo_message(scene, t)",
+    "        draw_love_message(scene, t)",
     "    if not show_code:",
     "        return scene",
     "    if self.panel is None:",
@@ -253,7 +353,6 @@
   ];
   const TOTAL_CODE_CHARS = EDITOR_LINES.reduce((s, l) => s + l.length + 1, 0);
 
-  // Hàm sinh số ngẫu nhiên cố định để cây & đèn luôn hài hòa
   function mulberry32(a) {
     return () => {
       let t = a += 0x6D2B79F5;
@@ -269,7 +368,6 @@
     return x * x * (3 - 2 * x);
   };
 
-  // Dữ liệu tuyết & sao nền
   const flakes = Array.from({ length: 145 }, () => ({
     x: rand() * COLS, y: rand() * ROWS,
     spd: 1.6 + rand() * 3.6, amp: 0.3 + rand() * 1.1,
@@ -283,7 +381,6 @@
     ph: rand() * Math.PI * 2, freq: 1.2 + rand() * 1.6
   }));
 
-  // Cấu trúc tán cây 4 tầng
   const TOP_R = 17, BOT_R = 50, TREE_CX = 44.5;
   function halfWidth(r) {
     if (r < TOP_R || r > BOT_R + 0.5) return 0;
@@ -297,7 +394,6 @@
     return Math.max(1.2, base + flare + tuck - 1.3);
   }
 
-  // Đèn dây xoắn
   const bulbs = [];
   const bulbCols = [[125,255,250],[255,224,118],[130,255,190],[255,126,178],[255,248,220]];
   for (let arm = 0; arm < 5; arm++) {
@@ -313,7 +409,6 @@
     }
   }
 
-  // Quả châu lớn
   const ornaments = [];
   const ornCols = [[255,62,82],[255,210,74],[115,236,255],[255,114,180],[255,146,78]];
   for (let i = 0; i < 48; i++) {
@@ -329,9 +424,10 @@
     }
   }
 
-  // Chạm màn hình tạo thêm tia tuyết lấp lánh
   const bursts = [];
+  let started = false;
   canvas.addEventListener("pointerdown", (e) => {
+    if (!started) return;
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * (W / rect.width);
     const y = (e.clientY - rect.top) * (H / rect.height);
@@ -341,7 +437,7 @@
       const sp = 35 + Math.random() * 90;
       bursts.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
-        life: 0.7 + Math.random() * 0.5, max: 1.0,
+        life: 0.7 + Math.random() * 0.5,
         col: ["#ffffff", "#8efcf2", "#ffd966", "#ff84b8"][i % 4]
       });
     }
@@ -401,7 +497,7 @@
     }
   }
 
-  function drawAsciiLayer(targetCtx, t) {
+  function drawSnowOnly(targetCtx, t) {
     targetCtx.font = "bold 10px ui-monospace, Menlo, Consolas, monospace";
     targetCtx.textAlign = "center";
     targetCtx.textBaseline = "middle";
@@ -409,7 +505,6 @@
     gCtx.textAlign = "center";
     gCtx.textBaseline = "middle";
 
-    // Sao tĩnh
     for (const s of stars) {
       const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.freq + s.ph));
       const ch = tw > 0.85 ? "*" : ".";
@@ -422,7 +517,6 @@
       }
     }
 
-    // Tuyết rơi
     for (const f of flakes) {
       const y = Math.floor((f.y + t * f.spd) % ROWS);
       const x = Math.floor((((f.x + Math.sin(t * f.freq + f.ph) * f.amp) % COLS) + COLS) % COLS);
@@ -438,8 +532,11 @@
         gCtx.fillText(ch, px, py);
       }
     }
+  }
 
-    // Thân cây
+  function drawAsciiLayer(targetCtx, t) {
+    drawSnowOnly(targetCtx, t);
+
     const trFade = smoothstep(t, 0, 0.45);
     if (trFade > 0) {
       const tc = ["^", "|", "H", "%", "|"];
@@ -454,7 +551,6 @@
       }
     }
 
-    // Tán cây 4 tầng quét sáng cyan-trắng
     const prog = clamp(t / 3.85);
     const depth = new Float32Array(ROWS * COLS);
     for (let r = TOP_R; r <= BOT_R; r++) {
@@ -497,7 +593,6 @@
       }
     }
 
-    // Đèn dây xoắn
     const lFade = smoothstep(t, 3.1, 5.2);
     if (lFade > 0) {
       for (const b of bulbs) {
@@ -515,7 +610,6 @@
       }
     }
 
-    // Quả châu lớn
     const oFade = smoothstep(t, 3.7, 6.2);
     if (oFade > 0) {
       for (const o of ornaments) {
@@ -676,40 +770,57 @@
   }
 
   function drawBadge(targetCtx, t) {
-    const label = RECIPIENT.slice(0, 12);
+    const line1 = BADGE_LABEL.slice(0, 18);
+    const line2 = RECIPIENT.slice(0, 28);
     targetCtx.save();
-    targetCtx.font = "bold italic 20px Georgia, 'Times New Roman', serif";
-    const textW = targetCtx.measureText(label).width;
-    const bw = Math.max(100, textW + 58), bh = 44;
+    targetCtx.font = "italic 11px Georgia, 'Times New Roman', serif";
+    const w1 = targetCtx.measureText(line1).width;
+    targetCtx.font = "bold italic 14px Georgia, 'Times New Roman', serif";
+    const w2 = targetCtx.measureText(line2).width;
+
+    const bw = Math.max(108, Math.max(w1, w2) + 52);
+    const bh = 48;
     const bob = Math.sin(t * 1.8) * 2;
-    targetCtx.translate(W - 36 - bw / 2, 366 + bob);
+    targetCtx.translate(W - 16 - bw / 2, 328 + bob);
     targetCtx.rotate(-4 * Math.PI / 180);
+
     roundRect(targetCtx, -bw / 2, -bh / 2, bw, bh, 14);
     targetCtx.fillStyle = "rgba(104, 112, 138, 0.42)";
     targetCtx.fill();
     targetCtx.strokeStyle = "rgba(210, 222, 248, 0.36)";
     targetCtx.lineWidth = 1;
     targetCtx.stroke();
-    targetCtx.fillStyle = "#f6f9ff";
+
     targetCtx.textAlign = "left";
     targetCtx.textBaseline = "middle";
-    targetCtx.fillText(label, -bw / 2 + 14, 1);
-    drawSprite(targetCtx, MINI_BUNNY, bw / 2 - 22, 9, 3, 1);
+    targetCtx.font = "italic 11px Georgia, 'Times New Roman', serif";
+    targetCtx.fillStyle = "rgba(220, 238, 255, 0.88)";
+    targetCtx.fillText(line1, -bw / 2 + 13, -8);
+
+    targetCtx.font = "bold italic 14px Georgia, 'Times New Roman', serif";
+    targetCtx.fillStyle = "#f6f9ff";
+    targetCtx.fillText(line2, -bw / 2 + 13, 9);
+
+    drawSprite(targetCtx, MINI_BUNNY, bw / 2 - 20, 9, 3, 1);
     targetCtx.restore();
   }
 
-  function drawBooMessage(targetCtx, t) {
+  function drawLoveMessage(targetCtx, t) {
     const fade = smoothstep(t, 17.0, 17.45);
     if (fade <= 0) return;
     const bob = Math.sin((t - 17.0) * 2.8) * 2.5;
     const rise = (1 - fade) * 10;
     const cx = 456, cy = 496 + bob + rise;
+
     targetCtx.save();
     targetCtx.globalAlpha = fade;
-    targetCtx.font = "bold 13px ui-monospace, Menlo, Consolas, monospace";
+    targetCtx.font = "bold 12px ui-monospace, Menlo, Consolas, monospace";
     const tw = targetCtx.measureText(BUBBLE_MSG).width;
-    const bw = Math.max(84, tw + 26), bh = 30;
-    const x0 = cx - bw / 2, y0 = cy - bh / 2;
+    const heartW = SHOW_HEART ? 14 : 0;
+    const bw = Math.max(96, tw + heartW + 24), bh = 30;
+    const x0 = Math.max(10, Math.min(W - bw - 10, cx - bw / 2));
+    const y0 = cy - bh / 2;
+    const tailX = Math.max(x0 + 14, Math.min(x0 + bw - 14, cx));
 
     roundRect(targetCtx, x0, y0, bw, bh, 8);
     targetCtx.fillStyle = "#fcfaf2";
@@ -719,17 +830,35 @@
     targetCtx.stroke();
 
     targetCtx.beginPath();
-    targetCtx.moveTo(cx - 5, y0 + bh - 1);
-    targetCtx.lineTo(cx + 5, y0 + bh - 1);
-    targetCtx.lineTo(cx, y0 + bh + 8);
+    targetCtx.moveTo(tailX - 5, y0 + bh - 1);
+    targetCtx.lineTo(tailX + 5, y0 + bh - 1);
+    targetCtx.lineTo(tailX, y0 + bh + 8);
     targetCtx.closePath();
     targetCtx.fillStyle = "#fcfaf2";
     targetCtx.fill();
+    targetCtx.beginPath();
+    targetCtx.moveTo(tailX - 5, y0 + bh);
+    targetCtx.lineTo(tailX, y0 + bh + 8);
+    targetCtx.lineTo(tailX + 5, y0 + bh);
+    targetCtx.strokeStyle = "#343c4e";
+    targetCtx.lineWidth = 1.6;
+    targetCtx.stroke();
 
+    const tx = x0 + (bw - (tw + heartW)) / 2;
     targetCtx.fillStyle = "#1c2230";
-    targetCtx.textAlign = "center";
+    targetCtx.textAlign = "left";
     targetCtx.textBaseline = "middle";
-    targetCtx.fillText(BUBBLE_MSG, cx, cy + 0.5);
+    targetCtx.fillText(BUBBLE_MSG, tx, cy + 0.5);
+
+    if (SHOW_HEART) {
+      const hx = Math.round(tx + tw + 5), hy = Math.round(cy - 3);
+      targetCtx.fillStyle = "#ff4f8b";
+      targetCtx.fillRect(hx + 1, hy, 2, 1); targetCtx.fillRect(hx + 4, hy, 2, 1);
+      targetCtx.fillRect(hx, hy + 1, 7, 2);
+      targetCtx.fillRect(hx + 1, hy + 3, 5, 1);
+      targetCtx.fillRect(hx + 2, hy + 4, 3, 1);
+      targetCtx.fillRect(hx + 3, hy + 5, 1, 1);
+    }
     targetCtx.restore();
   }
 
@@ -763,7 +892,6 @@
     ctx.fillStyle = "#e0e6f0"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("Christmas", mx + mw / 2, my + 18);
 
-    // Gõ tự động đồng bộ t
     let rem = Math.floor(Math.min(TOTAL_CODE_CHARS, t * 62));
     let activeLine = 0;
     const shown = [];
@@ -816,8 +944,26 @@
     }
   }
 
-  // Hộp nhạc Giáng sinh nhẹ bằng Web Audio API (Jingle Bells)
-  let audioCtx = null, musicTimer = null, musicOn = false;
+  // ===== HỆ THỐNG ÂM THANH (ưu tiên nhac.mp3 / nhac.m4a, dự phòng nhạc hộp) =====
+  const bgm = document.getElementById("bgm");
+  bgm.volume = 0.88;
+  const sources = bgm.querySelectorAll("source");
+  let bgmBroken = false;
+  let audioCtx = null, musicTimer = null, fallbackActive = false, musicOn = false;
+
+  const btnMusic = document.getElementById("btnMusic");
+  const btnPause = document.getElementById("btnPause");
+  const btnCode = document.getElementById("btnCode");
+  const controls = document.getElementById("controls");
+  const splash = document.getElementById("splash");
+
+  if (sources.length > 0) {
+    sources[sources.length - 1].addEventListener("error", () => {
+      bgmBroken = true;
+      if (musicOn && !paused) startFallback();
+    });
+  }
+
   const melody = [
     [659,0.25],[659,0.25],[659,0.5],[659,0.25],[659,0.25],[659,0.5],
     [659,0.25],[784,0.25],[523,0.35],[587,0.15],[659,0.85],
@@ -825,8 +971,9 @@
     [659,0.25],[587,0.25],[587,0.25],[659,0.25],[587,0.5],[784,0.5]
   ];
   let noteIdx = 0;
+
   function playNextNote() {
-    if (!musicOn || !audioCtx) return;
+    if (!musicOn || !fallbackActive || !audioCtx || paused) return;
     const [freq, dur] = melody[noteIdx++ % melody.length];
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -839,33 +986,104 @@
     osc.start(); osc.stop(audioCtx.currentTime + dur * 1.2);
     musicTimer = setTimeout(playNextNote, dur * 1000);
   }
-  function toggleMusic(btn) {
-    musicOn = !musicOn;
-    btn.classList.toggle("active", musicOn);
-    if (musicOn) {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      playNextNote();
-    } else clearTimeout(musicTimer);
+
+  function stopFallback() {
+    fallbackActive = false;
+    clearTimeout(musicTimer);
   }
 
-  // Nút điều khiển
-  let t = 0, paused = false, lastTs = performance.now();
-  const btnPause = document.getElementById("btnPause");
-  const btnCode = document.getElementById("btnCode");
-  const btnMusic = document.getElementById("btnMusic");
+  function startFallback() {
+    if (fallbackActive) return;
+    fallbackActive = true;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    playNextNote();
+  }
+
+  function pauseAudioOnly() {
+    bgm.pause();
+    stopFallback();
+  }
+
+  function startMusic() {
+    musicOn = true;
+    btnMusic.classList.add("active", "playing");
+    if (bgmBroken || bgm.networkState === 3) {
+      startFallback();
+      return;
+    }
+    stopFallback();
+    const p = bgm.play();
+    if (p && typeof p.catch === "function") {
+      p.catch((err) => {
+        if (!musicOn) return;
+        if (err && (err.name === "NotSupportedError" || bgm.networkState === 3)) {
+          bgmBroken = true;
+          startFallback();
+        }
+      });
+    }
+  }
+
+  function stopMusic() {
+    musicOn = false;
+    btnMusic.classList.remove("active", "playing");
+    pauseAudioOnly();
+  }
+
+  // ===== ĐIỀU KHIỂN =====
+  let t = 0, previewT = 0, paused = false, lastTs = performance.now();
   btnCode.classList.toggle("active", showCode);
 
-  document.getElementById("btnReplay").onclick = () => { t = 0; paused = false; btnPause.textContent = "⏸"; };
-  btnPause.onclick = () => { paused = !paused; btnPause.textContent = paused ? "▶" : "⏸"; };
-  btnCode.onclick = () => { showCode = !showCode; btnCode.classList.toggle("active", showCode); };
-  btnMusic.onclick = () => toggleMusic(btnMusic);
+  function openCard(withMusic) {
+    if (started) return;
+    started = true;
+    t = 0;
+    paused = false;
+    btnPause.textContent = "⏸";
+    splash.classList.add("hide");
+    controls.classList.add("visible");
+    setTimeout(() => { splash.style.display = "none"; }, 660);
+    if (withMusic) startMusic();
+  }
+
+  document.getElementById("btnOpen").onclick = () => openCard(true);
+  document.getElementById("btnSilent").onclick = () => openCard(false);
+
+  document.getElementById("btnReplay").onclick = () => {
+    t = 0;
+    paused = false;
+    btnPause.textContent = "⏸";
+    try { bgm.currentTime = 0; } catch (_) {}
+    if (musicOn) startMusic();
+  };
+  btnPause.onclick = () => {
+    paused = !paused;
+    btnPause.textContent = paused ? "▶" : "⏸";
+    if (paused) pauseAudioOnly();
+    else if (musicOn) startMusic();
+  };
+  btnCode.onclick = () => {
+    showCode = !showCode;
+    btnCode.classList.toggle("active", showCode);
+  };
+  btnMusic.onclick = () => {
+    if (musicOn) stopMusic();
+    else if (!paused) startMusic();
+    else {
+      musicOn = true;
+      btnMusic.classList.add("active", "playing");
+    }
+  };
 
   function renderFrame(now) {
     const dt = Math.min(0.08, (now - lastTs) / 1000);
     lastTs = now;
-    if (!paused) {
-      t = (t + dt) % (DURATION + 2.0);
+
+    if (!started) {
+      previewT += dt;
+    } else if (!paused) {
+      t += dt;
     }
 
     ctx.fillStyle = "#04070d";
@@ -878,11 +1096,15 @@
     ctx.translate(0, offsetY);
     ctx.drawImage(bgCanvas, 0, 0);
 
-    drawAsciiLayer(ctx, t);
-    drawStarCrown(ctx, t);
-    drawBanner(ctx, t);
+    if (!started) {
+      drawSnowOnly(ctx, previewT);
+    } else {
+      drawAsciiLayer(ctx, t);
+      drawStarCrown(ctx, t);
+      drawBanner(ctx, t);
+    }
 
-    // Áp 2 lớp bloom phát sáng mềm
+    // Áp 2 lớp bloom phát sáng
     gsCtx.clearRect(0, 0, glowSmall.width, glowSmall.height);
     gsCtx.drawImage(glowSrc, 0, 0, glowSmall.width, glowSmall.height);
     gtCtx.clearRect(0, 0, glowTiny.width, glowTiny.height);
@@ -896,21 +1118,22 @@
     ctx.drawImage(glowTiny, 0, 0, W, SCENE_H);
     ctx.restore();
 
-    drawGiftsAndCast(ctx, t);
-    drawBadge(ctx, t);
-    if (t >= 17.0) drawBooMessage(ctx, t);
+    if (started) {
+      drawGiftsAndCast(ctx, t);
+      drawBadge(ctx, t);
+      if (t >= 17.0) drawLoveMessage(ctx, t);
 
-    // Vẽ hạt lấp lánh khi người xem chạm tay vào màn hình
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      const p = bursts[i];
-      p.life -= dt;
-      if (p.life <= 0) { bursts.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt;
-      drawSparkle(ctx, p.x, p.y - offsetY, 4 * p.life, p.col, p.life);
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const p = bursts[i];
+        p.life -= dt;
+        if (p.life <= 0) { bursts.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt;
+        drawSparkle(ctx, p.x, p.y - offsetY, 4 * p.life, p.col, p.life);
+      }
     }
     ctx.restore();
 
-    if (showCode) drawEditor(t);
+    if (showCode && started) drawEditor(t);
     requestAnimationFrame(renderFrame);
   }
   requestAnimationFrame(renderFrame);
@@ -918,5 +1141,4 @@
 </script>
 </body>
 </html>
-
-
+<!DOCTYPE html>
