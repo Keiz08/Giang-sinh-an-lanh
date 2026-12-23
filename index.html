@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Gửi ngoại lệ của tôi 🎄✨</title>
-<meta property="og:title" content="Merry Christmas — Gửi ngoại lệ của tôi ✨" />
-<meta property="og:description" content="Một món quà Giáng sinh nhỏ kèm giai điệu dành riêng cho bạn." />
+<title>Đến: Ngoại lệ của Lợi 🎄✨</title>
+<meta property="og:title" content="Merry Christmas — Đến: Ngoại lệ của Lợi ✨" />
+<meta property="og:description" content="Gửi từ: Một người rất yêu Như Ý ♥" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -67,7 +67,6 @@
   }
   .btn.playing { animation: musicPulse 1.8s infinite ease-in-out; }
 
-  /* Màn hình mở đầu để mở khóa âm thanh trên điện thoại */
   .splash {
     position: absolute;
     inset: 0;
@@ -77,7 +76,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 18px;
+    gap: 16px;
     padding: 28px;
     text-align: center;
     background: radial-gradient(circle at 50% 42%, rgba(22, 54, 68, 0.42), rgba(4, 7, 14, 0.76) 72%);
@@ -95,19 +94,24 @@
   .splash-title {
     font-family: Georgia, "Times New Roman", serif;
     font-style: italic;
-    font-size: clamp(21px, 5.4vw, 27px);
+    font-size: clamp(20px, 5.2vw, 26px);
     line-height: 1.4;
     color: #f7fbff;
     text-shadow: 0 2px 18px rgba(126, 247, 235, 0.3);
   }
-  .splash-sub {
+  .splash-from {
     font-size: 12px;
-    line-height: 1.55;
-    color: rgba(210, 224, 245, 0.78);
+    line-height: 1.5;
+    color: rgba(255, 198, 214, 0.92);
+  }
+  .splash-sub {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: rgba(210, 224, 245, 0.75);
     max-width: 260px;
   }
   .open-btn {
-    margin-top: 6px;
+    margin-top: 4px;
     border: 1px solid rgba(154, 247, 238, 0.55);
     background: linear-gradient(135deg, rgba(229, 64, 86, 0.92), rgba(255, 118, 128, 0.88));
     color: #fff;
@@ -139,7 +143,6 @@
 <div class="stage">
   <canvas id="scene"></canvas>
 
-  <!-- Tệp âm thanh thật đặt cùng thư mục với index.html (nhac.mp3 hoặc nhac.m4a) -->
   <audio id="bgm" loop preload="auto" playsinline>
     <source src="nhac.mp3" type="audio/mpeg" />
     <source src="nhac.m4a" type="audio/mp4" />
@@ -154,7 +157,8 @@
 
   <div class="splash" id="splash">
     <div class="splash-tag">Merry Christmas</div>
-    <div class="splash-title" id="splashTitle">Gửi “ngoại lệ của tôi” ✨</div>
+    <div class="splash-title" id="splashTitle">Đến: “Ngoại lệ của Lợi” ✨</div>
+    <div class="splash-from" id="splashFrom">Gửi từ: Một người rất yêu Như Ý ♥</div>
     <div class="splash-sub">Nhớ bật loa trước khi mở món quà Giáng sinh nhỏ này nhé.</div>
     <button class="open-btn" id="btnOpen">Mở thiệp &amp; Bật nhạc ♪</button>
     <button class="silent-btn" id="btnSilent">Xem không bật nhạc</button>
@@ -163,19 +167,24 @@
 
 <script>
 (() => {
-  // Đọc tham số cá nhân hóa từ URL (mặc định: "ngoại lệ của tôi")
+  // Đọc tham số cá nhân hóa từ URL (mặc định theo yêu cầu mới)
   const params = new URLSearchParams(window.location.search);
-  const BADGE_LABEL = (params.get("label") || "Gửi").trim();
-  const RECIPIENT = (params.get("to") || "ngoại lệ của tôi").trim() || "ngoại lệ của tôi";
+  const BADGE_LABEL = (params.get("label") || "Đến:").trim();
+  const RECIPIENT = (params.get("to") || "Ngoại lệ của Lợi").trim() || "Ngoại lệ của Lợi";
+  const BUBBLE_LABEL = (params.get("from") || "Gửi từ:").trim();
   const CUSTOM_MSG = params.get("msg");
-  const BUBBLE_MSG = (CUSTOM_MSG || "Gửi ngoại lệ của tôi").trim() || "Gửi ngoại lệ của tôi";
+  const BUBBLE_MSG = (CUSTOM_MSG || "Một người rất yêu Như Ý").trim() || "Một người rất yêu Như Ý";
   const SHOW_HEART = !CUSTOM_MSG;
   let showCode = params.get("nocode") !== "1";
 
   const splashTitle = document.getElementById("splashTitle");
+  const splashFrom = document.getElementById("splashFrom");
   if (params.get("to")) {
     splashTitle.textContent = `${BADGE_LABEL} “${RECIPIENT}” ✨`;
     document.title = `${BADGE_LABEL} ${RECIPIENT} 🎄✨`;
+  }
+  if (params.get("from") || CUSTOM_MSG) {
+    splashFrom.textContent = `${BUBBLE_LABEL} ${BUBBLE_MSG}`;
   }
 
   const W = 540, H = 960;
@@ -191,7 +200,6 @@
   canvas.height = H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Canvas phụ tạo bloom/glow 2 lớp
   const glowSrc = document.createElement("canvas");
   glowSrc.width = W; glowSrc.height = SCENE_H;
   const gCtx = glowSrc.getContext("2d");
@@ -204,7 +212,6 @@
   glowTiny.width = Math.round(W / 6); glowTiny.height = Math.round(SCENE_H / 6);
   const gtCtx = glowTiny.getContext("2d");
 
-  // Nền trời đêm tạo sẵn
   const bgCanvas = document.createElement("canvas");
   bgCanvas.width = W; bgCanvas.height = SCENE_H;
   const bCtx = bgCanvas.getContext("2d");
@@ -769,6 +776,7 @@
     c.closePath();
   }
 
+  // Huy hiệu nghiêng phía trên: "Đến:" / "Ngoại lệ của Lợi"
   function drawBadge(targetCtx, t) {
     const line1 = BADGE_LABEL.slice(0, 18);
     const line2 = RECIPIENT.slice(0, 28);
@@ -778,7 +786,7 @@
     targetCtx.font = "bold italic 14px Georgia, 'Times New Roman', serif";
     const w2 = targetCtx.measureText(line2).width;
 
-    const bw = Math.max(108, Math.max(w1, w2) + 52);
+    const bw = Math.max(112, Math.max(w1, w2) + 52);
     const bh = 48;
     const bob = Math.sin(t * 1.8) * 2;
     targetCtx.translate(W - 16 - bw / 2, 328 + bob);
@@ -805,24 +813,30 @@
     targetCtx.restore();
   }
 
+  // Bong bóng thoại 2 dòng trên đầu Ông già Noel: "Gửi từ:" / "Một người rất yêu Như Ý ♥"
   function drawLoveMessage(targetCtx, t) {
     const fade = smoothstep(t, 17.0, 17.45);
     if (fade <= 0) return;
     const bob = Math.sin((t - 17.0) * 2.8) * 2.5;
     const rise = (1 - fade) * 10;
-    const cx = 456, cy = 496 + bob + rise;
+    const cx = 456, cy = 486 + bob + rise;
 
     targetCtx.save();
     targetCtx.globalAlpha = fade;
-    targetCtx.font = "bold 12px ui-monospace, Menlo, Consolas, monospace";
-    const tw = targetCtx.measureText(BUBBLE_MSG).width;
+
+    targetCtx.font = "bold 10.5px ui-monospace, Menlo, Consolas, monospace";
+    const w1 = targetCtx.measureText(BUBBLE_LABEL).width;
+    targetCtx.font = "bold 11.5px ui-monospace, Menlo, Consolas, monospace";
+    const w2 = targetCtx.measureText(BUBBLE_MSG).width;
+
     const heartW = SHOW_HEART ? 14 : 0;
-    const bw = Math.max(96, tw + heartW + 24), bh = 30;
+    const bw = Math.min(W - 20, Math.max(118, Math.max(w1, w2 + heartW) + 26));
+    const bh = 46;
     const x0 = Math.max(10, Math.min(W - bw - 10, cx - bw / 2));
     const y0 = cy - bh / 2;
-    const tailX = Math.max(x0 + 14, Math.min(x0 + bw - 14, cx));
+    const tailX = Math.max(x0 + 16, Math.min(x0 + bw - 16, cx));
 
-    roundRect(targetCtx, x0, y0, bw, bh, 8);
+    roundRect(targetCtx, x0, y0, bw, bh, 10);
     targetCtx.fillStyle = "#fcfaf2";
     targetCtx.fill();
     targetCtx.strokeStyle = "#343c4e";
@@ -844,14 +858,20 @@
     targetCtx.lineWidth = 1.6;
     targetCtx.stroke();
 
-    const tx = x0 + (bw - (tw + heartW)) / 2;
-    targetCtx.fillStyle = "#1c2230";
+    const tx = x0 + 13;
     targetCtx.textAlign = "left";
     targetCtx.textBaseline = "middle";
-    targetCtx.fillText(BUBBLE_MSG, tx, cy + 0.5);
+
+    targetCtx.font = "bold 10.5px ui-monospace, Menlo, Consolas, monospace";
+    targetCtx.fillStyle = "#4b5568";
+    targetCtx.fillText(BUBBLE_LABEL, tx, cy - 9);
+
+    targetCtx.font = "bold 11.5px ui-monospace, Menlo, Consolas, monospace";
+    targetCtx.fillStyle = "#1c2230";
+    targetCtx.fillText(BUBBLE_MSG, tx, cy + 8.5);
 
     if (SHOW_HEART) {
-      const hx = Math.round(tx + tw + 5), hy = Math.round(cy - 3);
+      const hx = Math.round(tx + w2 + 5), hy = Math.round(cy + 5.5);
       targetCtx.fillStyle = "#ff4f8b";
       targetCtx.fillRect(hx + 1, hy, 2, 1); targetCtx.fillRect(hx + 4, hy, 2, 1);
       targetCtx.fillRect(hx, hy + 1, 7, 2);
@@ -944,7 +964,7 @@
     }
   }
 
-  // ===== HỆ THỐNG ÂM THANH (ưu tiên nhac.mp3 / nhac.m4a, dự phòng nhạc hộp) =====
+  // ===== HỆ THỐNG ÂM THANH =====
   const bgm = document.getElementById("bgm");
   bgm.volume = 0.88;
   const sources = bgm.querySelectorAll("source");
@@ -1100,45 +1120,3 @@
       drawSnowOnly(ctx, previewT);
     } else {
       drawAsciiLayer(ctx, t);
-      drawStarCrown(ctx, t);
-      drawBanner(ctx, t);
-    }
-
-    // Áp 2 lớp bloom phát sáng
-    gsCtx.clearRect(0, 0, glowSmall.width, glowSmall.height);
-    gsCtx.drawImage(glowSrc, 0, 0, glowSmall.width, glowSmall.height);
-    gtCtx.clearRect(0, 0, glowTiny.width, glowTiny.height);
-    gtCtx.drawImage(glowSmall, 0, 0, glowTiny.width, glowTiny.height);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.62;
-    ctx.drawImage(glowSmall, 0, 0, W, SCENE_H);
-    ctx.globalAlpha = 0.52;
-    ctx.drawImage(glowTiny, 0, 0, W, SCENE_H);
-    ctx.restore();
-
-    if (started) {
-      drawGiftsAndCast(ctx, t);
-      drawBadge(ctx, t);
-      if (t >= 17.0) drawLoveMessage(ctx, t);
-
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        const p = bursts[i];
-        p.life -= dt;
-        if (p.life <= 0) { bursts.splice(i, 1); continue; }
-        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt;
-        drawSparkle(ctx, p.x, p.y - offsetY, 4 * p.life, p.col, p.life);
-      }
-    }
-    ctx.restore();
-
-    if (showCode && started) drawEditor(t);
-    requestAnimationFrame(renderFrame);
-  }
-  requestAnimationFrame(renderFrame);
-})();
-</script>
-</body>
-</html>
-<!DOCTYPE html>
