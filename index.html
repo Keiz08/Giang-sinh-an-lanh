@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Merry Christmas ✨</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #02040a;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #dfe6f5;
+  }
+  .stage {
+    position: relative;
+    height: min(100vh, 100dvh);
+    aspect-ratio: 9 / 16;
+    max-width: 100vw;
+    display: flex; align-items: center; justify-content: center;
+  }
+  canvas {
+    width: 100%; height: 100%;
+    display: block;
+    border-radius: 14px;
+    box-shadow: 0 20px 70px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(130, 175, 220, 0.12);
+    touch-action: manipulation;
+  }
+  .controls {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    display: flex;
+    gap: 8px;
+    z-index: 10;
+    opacity: 0.72;
+    transition: opacity 0.25s ease;
+  }
+  .controls:hover { opacity: 1; }
+  .btn {
+    border: 1px solid rgba(180, 210, 255, 0.25);
+    background: rgba(14, 20, 34, 0.62);
+    color: #e6f1ff;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.15s ease, background 0.2s ease;
+  }
+  .btn:hover { background: rgba(34, 52, 82, 0.85); transform: scale(1.05); }
+  .btn.active { border-color: rgba(104, 232, 214, 0.7); color: #7ef7eb; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <canvas id="scene"></canvas>
+  <div class="controls">
+    <button class="btn" id="btnReplay" title="Xem lại từ đầu">↻</button>
+    <button class="btn" id="btnPause" title="Tạm dừng / Tiếp tục">⏸</button>
+    <button class="btn" id="btnCode" title="Ẩn / Hiện khung code">{ }</button>
+    <button class="btn" id="btnMusic" title="Bật / Tắt nhạc hộp">♪</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // Đọc tham số cá nhân hóa từ URL
+  const params = new URLSearchParams(window.location.search);
+  const RECIPIENT = (params.get("to") || "To").trim() || "To";
+  const BUBBLE_MSG = (params.get("msg") || "To Boo").trim() || "To Boo";
+  let showCode = params.get("nocode") !== "1";
+
+  const W = 540, H = 960;
+  const SCENE_H = 680, PANEL_H = H - SCENE_H;
+  const COLS = 90, ROWS = 68;
+  const CW = 6, CH = 10;
+  const GROUND_Y = 602;
+  const DURATION = 26.0;
+
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Canvas phụ để tạo hiệu ứng bloom/glow 2 lớp mượt trên mọi trình duyệt
+  const glowSrc = document.createElement("canvas");
+  glowSrc.width = W; glowSrc.height = SCENE_H;
+  const gCtx = glowSrc.getContext("2d");
+
+  const glowSmall = document.createElement("canvas");
+  glowSmall.width = Math.round(W / 3); glowSmall.height = Math.round(SCENE_H / 3);
+  const gsCtx = glowSmall.getContext("2d");
+
+  const glowTiny = document.createElement("canvas");
+  glowTiny.width = Math.round(W / 6); glowTiny.height = Math.round(SCENE_H / 6);
+  const gtCtx = glowTiny.getContext("2d");
+
+  // Nền trời sao tạo sẵn một lần
+  const bgCanvas = document.createElement("canvas");
+  bgCanvas.width = W; bgCanvas.height = SCENE_H;
+  const bCtx = bgCanvas.getContext("2d");
+  (() => {
+    const grad = bCtx.createLinearGradient(0, 0, 0, SCENE_H);
+    grad.addColorStop(0, "#04070e");
+    grad.addColorStop(1, "#070f18");
+    bCtx.fillStyle = grad;
+    bCtx.fillRect(0, 0, W, SCENE_H);
+
+    const rad = bCtx.createRadialGradient(W * 0.5, 410, 10, W * 0.5, 410, 260);
+    rad.addColorStop(0, "rgba(18, 56, 62, 0.42)");
+    rad.addColorStop(1, "rgba(4, 7, 14, 0)");
+    bCtx.fillStyle = rad;
+    bCtx.fillRect(0, 0, W, SCENE_H);
+
+    bCtx.fillStyle = "rgba(170, 210, 240, 0.045)";
+    for (let y = 0; y < SCENE_H; y += 6) {
+      for (let x = 0; x < W; x += 6) {
+        bCtx.fillRect(x, y, 1, 1);
+      }
+    }
+  })();
+
+  const GLYPHS = [" ", ".", ":", "-", "=", "+", "*", "#", "%", "@", "o", "O", "◆", "^", "~", "|", "H"];
+
+  const PALETTE = {
+    ".": null,
+    W: "#ffffff", S: "#dce8f4", K: "#1a1e2a", P: "#ff94ae",
+    B: "#ff508c", R: "#eb2a38", D: "#a81624", M: "#6ae8d6",
+    T: "#2ca69c", G: "#ffd452", O: "#ffd4b8", C: "#2a2e3e",
+    I: "#6ed4f6", U: "#308abc", L: "#fff4d2"
+  };
+
+  const PIXEL_FONT = {
+    M: ["10001","11011","10101","10001","10001","10001","10001"],
+    E: ["11111","10000","10000","11110","10000","10000","11111"],
+    R: ["11110","10001","10001","11110","10100","10010","10001"],
+    Y: ["10001","10001","01010","00100","00100","00100","00100"],
+    C: ["01111","10000","10000","10000","10000","10000","01111"],
+    H: ["10001","10001","10001","11111","10001","10001","10001"],
+    I: ["11111","00100","00100","00100","00100","00100","11111"],
+    S: ["01111","10000","10000","01110","00001","00001","11110"],
+    T: ["11111","00100","00100","00100","00100","00100","00100"],
+    A: ["01110","10001","10001","11111","10001","10001","10001"],
+    " ": ["00000","00000","00000","00000","00000","00000","00000"]
+  };
+
+  const GIFT_LEFT = [
+    "...WW..WW...","..WLLWWLLW..","GGGGWWWWGGGG","DRRRWWWWDRRR",
+    "RRRRWWWWWRRR","RRRRWWWWWRRR","WWWWWWWWWWWW","RRRRWWWWWRRR",
+    "RRRRWWWWWRRR","DRRRWWWWDRRR","DDDDSSSSDDDD"
+  ];
+  const GIFT_CENTER = [
+    "....WW..WW....","...WLLWWLLW...","....WWWWWW....",".RRRRWWWWWRRR.",
+    ".RRRRWWWWWRRR.",".DRRRWWWWWRRD.",".RRRRWWWWWRRR.",".WWWWWWWWWWWW.",
+    ".WWWWWWWWWWWW.",".RRRRWWWWWRRR.",".RRRRWWWWWRRR.",".RRRRWWWWWRRR.",
+    ".DRRRWWWWWRRD.",".DDDDSSSSDDDD."
+  ];
+  const GIFT_RIGHT = [
+    "...WW..WW...","..WLLWWLLW..","IIIIWWWWIIII","UIIIWWWWIIUU",
+    "IIIIWWWWIIII","WWWWWWWWWWWW","IIIIWWWWIIII","IIIIWWWWIIII",
+    "UIIIWWWWIIUU","UUUUSSSSUUUU"
+  ];
+
+  const BUNNY_SANTA = [
+    "...WW..RRR......","..WPW.RRRRRWW...","..WPW.RRRRRRWS..","..WWWWWWWWWWWW..",
+    "..WWWWWWWWWWWW..","..WWWKWWWWKWWW..","..WPPWWPPWWPPW..","...WSSWWWWSSW...",
+    "...WWWWWWWWWW...","..WRRRRWWRRRRW..",".WW.RRRGGRRR.WW.",".WS.RRRRRRRR.SW.",
+    "...WRRRDDRRRW...","..WRRRRRRRRRRW..","..WWWWWWWWWWWW..","...WSS....SSW...",
+    "...WWW....WWW...","...SSS....SSS..."
+  ];
+  const BUNNY_MINT = [
+    "...WWW....WWW...","...WPW....WPW...","..WPWMMMMMMWPW..","..MMWWWWWWWWMM..",
+    ".MMMWWWWWWWWMMM.",".MTMWKWWWWKWMTM.",".MMMPWWPPWWPMMM.","..MMSSWWWWSSMM..",
+    "...TMTGGGGTMT...","...MMTTMTTTMM...","..WWTTTTTTTTWW..","..SWTMMMMMMTWS..",
+    "...WMMGGGGMMW...","...WMMMMMMMMW...","...WWWWWWWWWW...","...WSS....SSW...",
+    "...WWW....WWW...","...SSS....SSS..."
+  ];
+  const BUNNY_PINK = [
+    "...WWW....WWW...","...WPW....WPW...","..BBBGGB..WPW...","...BBBB...WPW...",
+    "..WWWWWWWWWWWW..","..WWWKWWWWKWWW..","..WPPWWPPWWPPW..","...WSSWWWWSSW...",
+    "...BBWWGGWWBB...","...WBBWWWWBBW...","..WWWBBBBBBWWW..","..SWWPPPPPPWWS..",
+    "...WWWWWWWWWW...","...WBBBBBBBBW...","...WSSSSSSSSW...","...WSS....SSW...",
+    "...WWW....WWW...","...SSS....SSS..."
+  ];
+  const SANTA = [
+    ".......RRRRRR.......","......RRRRRRRRWW....",".....RRRRRRRRRWS....","...RRRRRRRRRRR......",
+    "...WWWWWWWWWWWWWW...","....OOOOOOOOOOOO....","....OOKOOOOOOKOO....","....OPPOORROOPPO....",
+    "...WWWWWWWWWWWWWW...","...SWWWWWWWWWWWWS...","..RRSWWWWWWWWWWSRR..",".WWRRRSSWWWWSSRRRWW.",
+    ".WWRRRRWWWWWWWRRRWW.","..RRCCCCGCCCGGCCRR..","..DDCCCCGCCCGCCCDD..","..RRRRRWWWWWWWRRRR..",
+    "..WWWWWWWWWWWWWWWW..","....CCCC....CCCC....","...KKKKK....KKKKK..."
+  ];
+  const MINI_BUNNY = [".W...W.",".W...W.",".WWWWW.","WWKWWKW","WPPWPPW",".WWWWW."];
+
+  const EDITOR_LINES = [
+    "def frame(",
+    "    self, t: float, show_code: bool = SHOW_CODE",
+    ") -> Image.Image:",
+    "    chars, ink, glow = self.prepare_layers(t)",
+    "    self.draw_trunk(t, chars, ink, glow)",
+    "    depth = self.tree.foliage(t, chars, ink, glow)",
+    "    self.tree.lights(t, depth, chars, ink, glow)",
+    "    self.tree.ornaments(t, depth, chars, ink, glow)",
+    "    self.tree.crown(t, chars, ink, glow)",
+    "    scene = self.card.draw(self.render(*self.layers), t)",
+    "    if t >= 17.0:",
+    "        draw_boo_message(scene, t)",
+    "    if not show_code:",
+    "        return scene",
+    "    if self.panel is None:",
+    "        self.panel = Editor()",
+    "    full = self.panel.draw(t)",
+    "    full.paste(scene, (0, 0))",
+    "    return full",
+    "",
+    "def prepare_layers(self, t: float) -> tuple[Array, Array, Array]:",
+    '    """Xóa và tái sử dụng ba bộ đệm; sao chép nền trước khi vẽ cây."""',
+    "    for layer in self.layers:",
+    "        layer.fill(0)",
+    "    chars, ink, glow = [layer[7:7 + ROWS] for layer in self.layers]",
+    "    self.snow.snowfall(t, chars, ink, glow)",
+    "    for layer in self.layers:",
+    "        layer[:7] = layer[12:19]",
+    "        layer[7 + ROWS:] = layer[47:57]",
+    "    return chars, ink, glow",
+    "",
+    "def render(",
+    "    self, chars: Array, ink: Array, glow: Array",
+    ") -> Image.Image:",
+    '    """Chuyển lưới ký tự thành ảnh RGB với hai lớp glow."""',
+    "    height = len(chars) * CH",
+    "    alpha = self.masks[chars].transpose(0, 2, 1, 3)",
+    "    alpha = alpha.reshape(height, -1)",
+    "    mask = Image.fromarray(alpha).crop(self.crop_box)",
+    "    colors = Image.fromarray(np.uint8(ink.clip(0, 255)))",
+    "    colors = colors.resize(",
+    "        (COLS * CW, height), Image.Resampling.NEAREST",
+    "    )",
+    "    colors = colors.crop(self.crop_box)",
+    "    light = Image.fromarray(np.uint8(glow.clip(0, 255)))",
+    "    buffer = self.composite_buffer",
+    "    buffer[:] = self.background_array",
+    "    for radius in (1.45, 3.6):",
+    "        blur = light.filter(ImageFilter.GaussianBlur(radius))",
+    "        buffer += np.asarray(blur, dtype=np.float32) * 0.72",
+    "    return Image.fromarray(np.uint8(buffer.clip(0, 255)))"
+  ];
+  const TOTAL_CODE_CHARS = EDITOR_LINES.reduce((s, l) => s + l.length + 1, 0);
+
+  // Hàm sinh số ngẫu nhiên cố định để cây & đèn luôn hài hòa
+  function mulberry32(a) {
+    return () => {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rand = mulberry32(20251225);
+  const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+  const smoothstep = (t, a, b) => {
+    const x = clamp((t - a) / Math.max(1e-6, b - a));
+    return x * x * (3 - 2 * x);
+  };
+
+  // Dữ liệu tuyết & sao nền
+  const flakes = Array.from({ length: 145 }, () => ({
+    x: rand() * COLS, y: rand() * ROWS,
+    spd: 1.6 + rand() * 3.6, amp: 0.3 + rand() * 1.1,
+    freq: 0.4 + rand() * 0.7, ph: rand() * Math.PI * 2,
+    glyph: [1, 1, 1, 2, 5, 6][Math.floor(rand() * 6)],
+    br: 0.35 + rand() * 0.65
+  }));
+  const stars = Array.from({ length: 36 }, () => ({
+    x: 1 + Math.floor(rand() * (COLS - 2)),
+    y: 1 + Math.floor(rand() * (ROWS - 15)),
+    ph: rand() * Math.PI * 2, freq: 1.2 + rand() * 1.6
+  }));
+
+  // Cấu trúc tán cây 4 tầng
+  const TOP_R = 17, BOT_R = 50, TREE_CX = 44.5;
+  function halfWidth(r) {
+    if (r < TOP_R || r > BOT_R + 0.5) return 0;
+    const u = clamp((r - TOP_R) / (BOT_R - TOP_R));
+    const tp = u * 4.0;
+    const idx = Math.min(3, Math.floor(tp));
+    const ph = tp - idx;
+    const base = 1.4 + u * 23.0;
+    const flare = Math.pow(ph, 0.72) * (3.0 + idx * 1.15);
+    const tuck = idx > 0 ? -2.3 * Math.pow(1 - ph, 2.2) : 0;
+    return Math.max(1.2, base + flare + tuck - 1.3);
+  }
+
+  // Đèn dây xoắn
+  const bulbs = [];
+  const bulbCols = [[125,255,250],[255,224,118],[130,255,190],[255,126,178],[255,248,220]];
+  for (let arm = 0; arm < 5; arm++) {
+    for (let k = 0; k < 32; k++) {
+      const u = (k / 31) * 0.94 + 0.04;
+      const r = TOP_R + u * (BOT_R - TOP_R);
+      const hw = halfWidth(r);
+      const ang = u * 3.1 * Math.PI + arm * (2 * Math.PI / 5);
+      if (Math.cos(ang) < -0.15) continue;
+      const c = Math.round(TREE_CX + Math.sin(ang) * hw * 0.9);
+      const ri = Math.round(r);
+      bulbs.push({ r: ri, c, col: bulbCols[(arm + k) % 5], ph: rand() * Math.PI * 2, spd: 2 + rand() * 2.5 });
+    }
+  }
+
+  // Quả châu lớn
+  const ornaments = [];
+  const ornCols = [[255,62,82],[255,210,74],[115,236,255],[255,114,180],[255,146,78]];
+  for (let i = 0; i < 48; i++) {
+    const u = 0.08 + rand() * 0.87;
+    const r = Math.round(TOP_R + u * (BOT_R - TOP_R));
+    const hw = Math.max(1.5, halfWidth(r) - 1.5);
+    const c = Math.round(TREE_CX + (rand() * 2 - 1) * hw);
+    if (ornaments.every(o => Math.abs(o.r - r) + Math.abs(o.c - c) >= 4)) {
+      ornaments.push({
+        r, c, col: ornCols[Math.floor(rand() * ornCols.length)],
+        g: [10, 11, 12][Math.floor(rand() * 3)], ph: rand() * Math.PI * 2
+      });
+    }
+  }
+
+  // Chạm màn hình tạo thêm tia tuyết lấp lánh
+  const bursts = [];
+  canvas.addEventListener("pointerdown", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (W / rect.width);
+    const y = (e.clientY - rect.top) * (H / rect.height);
+    if (y > SCENE_H && showCode) return;
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 35 + Math.random() * 90;
+      bursts.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
+        life: 0.7 + Math.random() * 0.5, max: 1.0,
+        col: ["#ffffff", "#8efcf2", "#ffd966", "#ff84b8"][i % 4]
+      });
+    }
+  });
+
+  function drawSparkle(targetCtx, cx, cy, radius, color, alpha = 1) {
+    if (radius < 1 || alpha <= 0) return;
+    targetCtx.save();
+    targetCtx.globalAlpha = alpha;
+    targetCtx.fillStyle = color;
+    const w = Math.max(1, radius * 0.28);
+    targetCtx.fillRect(cx - radius, cy - w / 2, radius * 2, w);
+    targetCtx.fillRect(cx - w / 2, cy - radius, w, radius * 2);
+    targetCtx.fillStyle = "#ffffff";
+    targetCtx.fillRect(cx - w, cy - w, w * 2, w * 2);
+    targetCtx.restore();
+  }
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function drawSprite(targetCtx, sprite, cx, bottomY, scale = 3, reveal = 1, opts = {}) {
+    if (reveal <= 0) return;
+    const rows = sprite.length, cols = sprite[0].length;
+    const x0 = Math.round(cx - (cols * scale) / 2);
+    const y0 = Math.round(bottomY - rows * scale);
+    const topVis = rows - rows * reveal;
+
+    for (let r = 0; r < rows; r++) {
+      if (r + 1 < topVis) continue;
+      const ra = clamp((r + 1) - topVis);
+      const line = sprite[r];
+      for (let c = 0; c < cols; c++) {
+        const ch = line[c];
+        const hex = PALETTE[ch];
+        if (!hex) continue;
+        const dx = x0 + c * scale;
+        const isArm = opts.waveShift && (r >= 10 && r <= 12) && (c <= 2 || c >= cols - 3);
+        const dy = y0 + r * scale + (isArm ? opts.waveShift : 0);
+
+        if (opts.blink && r === opts.blinkRow && ch === "K") {
+          targetCtx.fillStyle = "#282c3a";
+          targetCtx.fillRect(dx, dy + scale - 1, scale, 1);
+          continue;
+        }
+        if (ra < 0.99) {
+          const [rr, gg, bb] = hexToRgb(hex);
+          const m = 1 - ra;
+          targetCtx.fillStyle = `rgba(${Math.round(rr * (1 - m) + 215 * m)},${Math.round(gg * (1 - m) + 255 * m)},${Math.round(bb * (1 - m) + 255 * m)},${ra})`;
+        } else {
+          targetCtx.fillStyle = hex;
+        }
+        targetCtx.fillRect(dx, dy, scale, scale);
+      }
+    }
+  }
+
+  function drawAsciiLayer(targetCtx, t) {
+    targetCtx.font = "bold 10px ui-monospace, Menlo, Consolas, monospace";
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+    gCtx.font = targetCtx.font;
+    gCtx.textAlign = "center";
+    gCtx.textBaseline = "middle";
+
+    // Sao tĩnh
+    for (const s of stars) {
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.freq + s.ph));
+      const ch = tw > 0.85 ? "*" : ".";
+      const px = s.x * CW + CW / 2, py = s.y * CH + CH / 2;
+      targetCtx.fillStyle = `rgba(${Math.round(150 * tw)},${Math.round(205 * tw)},${Math.round(235 * tw)},1)`;
+      targetCtx.fillText(ch, px, py);
+      if (tw > 0.85) {
+        gCtx.fillStyle = `rgba(150,210,245,${tw * 0.55})`;
+        gCtx.fillText(ch, px, py);
+      }
+    }
+
+    // Tuyết rơi
+    for (const f of flakes) {
+      const y = Math.floor((f.y + t * f.spd) % ROWS);
+      const x = Math.floor((((f.x + Math.sin(t * f.freq + f.ph) * f.amp) % COLS) + COLS) % COLS);
+      const tw = 0.55 + 0.45 * Math.sin(t * 2.1 + f.ph);
+      const b = f.br * tw;
+      const ch = GLYPHS[f.glyph];
+      const px = x * CW + CW / 2, py = y * CH + CH / 2;
+      const col = `rgb(${Math.round((185 + 70 * b) * b)},${Math.round((218 + 37 * b) * b)},${Math.round((245 + 10 * b) * b)})`;
+      targetCtx.fillStyle = col;
+      targetCtx.fillText(ch, px, py);
+      if (f.glyph >= 5) {
+        gCtx.fillStyle = col;
+        gCtx.fillText(ch, px, py);
+      }
+    }
+
+    // Thân cây
+    const trFade = smoothstep(t, 0, 0.45);
+    if (trFade > 0) {
+      const tc = ["^", "|", "H", "%", "|"];
+      for (let r = 50; r <= 58; r++) {
+        for (let i = 0; i < 5; i++) {
+          const c = 42 + i;
+          const sh = [0.65, 0.92, 1.0, 0.85, 0.60][i] * trFade;
+          const px = c * CW + CW / 2, py = r * CH + CH / 2;
+          targetCtx.fillStyle = `rgb(${Math.round(218 * sh)},${Math.round(118 * sh)},${Math.round(56 * sh)})`;
+          targetCtx.fillText(tc[(i + r) % tc.length], px, py);
+        }
+      }
+    }
+
+    // Tán cây 4 tầng quét sáng cyan-trắng
+    const prog = clamp(t / 3.85);
+    const depth = new Float32Array(ROWS * COLS);
+    for (let r = TOP_R; r <= BOT_R; r++) {
+      const hw = halfWidth(r);
+      if (hw <= 0) continue;
+      const hNorm = (BOT_R - r) / (BOT_R - TOP_R);
+      const cMin = Math.max(0, Math.floor(TREE_CX - hw));
+      const cMax = Math.min(COLS - 1, Math.ceil(TREE_CX + hw));
+      for (let c = cMin; c <= cMax; c++) {
+        const ad = Math.abs(c - TREE_CX) / Math.max(0.5, hw);
+        if (ad > 1) continue;
+        const appear = hNorm * 0.9 + ad * 0.08;
+        if (prog < appear) continue;
+        const age = prog - appear;
+        const nz = Math.sqrt(Math.max(0, 1 - ad * ad));
+        depth[r * COLS + c] = nz;
+        const shimmer = 0.5 + 0.5 * Math.sin(r * 0.48 - c * 0.22 - t * 2.2);
+        const tierEdge = ((r - TOP_R) % 8.5) / 8.5;
+        const shade = clamp(0.18 + nz * 0.58 + shimmer * 0.22 + (tierEdge > 0.72 ? 0.18 : 0));
+        const px = c * CW + CW / 2, py = r * CH + CH / 2;
+        if (age < 0.095) {
+          const k = 1 - age / 0.095;
+          const ch = k > 0.55 ? "@" : "#";
+          const col = `rgb(${Math.round(22 + 215 * k)},${Math.round(185 + 70 * k)},${Math.round(155 + 100 * k)})`;
+          targetCtx.fillStyle = col;
+          targetCtx.fillText(ch, px, py);
+          gCtx.fillStyle = col;
+          gCtx.fillText(ch, px, py);
+        } else {
+          const gIdx = Math.max(1, Math.min(8, Math.floor(shade * 8)));
+          const ch = GLYPHS[gIdx];
+          const col = `rgb(${Math.round(6 + 34 * Math.pow(shade, 1.4))},${Math.round(48 + 190 * shade)},${Math.round(42 + 135 * Math.pow(shade, 0.95))})`;
+          targetCtx.fillStyle = col;
+          targetCtx.fillText(ch, px, py);
+          if (shade > 0.7) {
+            gCtx.fillStyle = `rgba(38, 226, 175, ${(shade - 0.55) * 0.9})`;
+            gCtx.fillText(ch, px, py);
+          }
+        }
+      }
+    }
+
+    // Đèn dây xoắn
+    const lFade = smoothstep(t, 3.1, 5.2);
+    if (lFade > 0) {
+      for (const b of bulbs) {
+        if (depth[b.r * COLS + b.c] <= 0) continue;
+        const tw = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * b.spd + b.ph))) * lFade;
+        if (tw < 0.25) continue;
+        const [rr, gg, bb] = b.col;
+        const px = b.c * CW + CW / 2, py = b.r * CH + CH / 2;
+        const ch = tw > 0.65 ? "*" : "+";
+        const col = `rgba(${rr},${gg},${bb},${tw})`;
+        targetCtx.fillStyle = col;
+        targetCtx.fillText(ch, px, py);
+        gCtx.fillStyle = `rgba(${rr},${gg},${bb},${Math.min(1, tw * 1.15)})`;
+        gCtx.fillText("●", px, py);
+      }
+    }
+
+    // Quả châu lớn
+    const oFade = smoothstep(t, 3.7, 6.2);
+    if (oFade > 0) {
+      for (const o of ornaments) {
+        if (depth[o.r * COLS + o.c] <= 0) continue;
+        const p = (0.68 + 0.32 * Math.sin(t * 2.6 + o.ph)) * oFade;
+        const [rr, gg, bb] = o.col;
+        const px = o.c * CW + CW / 2, py = o.r * CH + CH / 2;
+        const rad = (o.g === 11 ? 3.2 : 2.5) * (0.85 + 0.25 * p);
+        targetCtx.fillStyle = `rgba(${rr},${gg},${bb},${p})`;
+        targetCtx.beginPath();
+        if (o.g === 12) {
+          targetCtx.moveTo(px, py - rad); targetCtx.lineTo(px + rad, py);
+          targetCtx.lineTo(px, py + rad); targetCtx.lineTo(px - rad, py);
+          targetCtx.closePath();
+        } else {
+          targetCtx.arc(px, py, rad, 0, Math.PI * 2);
+        }
+        targetCtx.fill();
+        gCtx.fillStyle = `rgba(${rr},${gg},${bb},${Math.min(1, p * 1.2)})`;
+        gCtx.beginPath(); gCtx.arc(px, py, rad + 1.4, 0, Math.PI * 2); gCtx.fill();
+      }
+    }
+  }
+
+  function drawStarCrown(targetCtx, t) {
+    const fade = smoothstep(t, 5.7, 7.6);
+    if (fade <= 0) return;
+    const cx = W / 2, cy = 150;
+    const pulse = 0.92 + 0.08 * Math.sin(t * 3.4);
+    const outerR = 25 * pulse * (0.4 + 0.6 * fade);
+    const innerR = outerR * 0.44;
+
+    const halo = gCtx.createRadialGradient(cx, cy, 4, cx, cy, 52 * pulse);
+    halo.addColorStop(0, `rgba(255, 224, 100, ${0.85 * fade})`);
+    halo.addColorStop(1, "rgba(255, 175, 40, 0)");
+    gCtx.fillStyle = halo;
+    gCtx.beginPath(); gCtx.arc(cx, cy, 52 * pulse, 0, Math.PI * 2); gCtx.fill();
+
+    const drawPoly = (sc, color) => {
+      targetCtx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI / 2 + i * Math.PI / 5;
+        const r = (i % 2 === 0 ? outerR : innerR) * sc;
+        const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
+        if (i === 0) targetCtx.moveTo(x, y); else targetCtx.lineTo(x, y);
+      }
+      targetCtx.closePath();
+      targetCtx.fillStyle = color;
+      targetCtx.fill();
+    };
+    targetCtx.save(); targetCtx.globalAlpha = fade;
+    drawPoly(1.0, "#ffa624");
+    drawPoly(0.72, "#ffe05c");
+    drawPoly(0.42, "#fffce0");
+    drawSparkle(targetCtx, cx, cy, 34 * pulse, "#fff0af", 0.45 * fade * (0.6 + 0.4 * Math.sin(t * 5.2)));
+    targetCtx.restore();
+  }
+
+  function drawBanner(targetCtx, t) {
+    if (t < 8.2) return;
+    const text = "MERRY CHRISTMAS";
+    const scale = 4, gap = 6, spaceW = 18;
+    let totalW = 0;
+    for (const ch of text) totalW += ch === " " ? spaceW : (5 * scale + gap);
+    totalW -= gap;
+    const startX = Math.floor((W - totalW) / 2), startY = 52;
+    let x = startX;
+
+    for (let idx = 0; idx < text.length; idx++) {
+      const ch = text[idx];
+      if (ch === " ") { x += spaceW; continue; }
+      const prog = clamp((t - (8.25 + idx * 0.165)) / 0.22);
+      if (prog <= 0) { x += 5 * scale + gap; continue; }
+      const glyph = PIXEL_FONT[ch] || PIXEL_FONT[" "];
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 5; c++) {
+          if (glyph[r][c] !== "1") continue;
+          const px = x + c * scale, py = startY + r * scale;
+          if (prog < 0.99) {
+            const h = Math.abs(Math.sin((idx + 1) * 97 + r * 31 + c * 17));
+            if (h > prog) {
+              if (h < prog + 0.22) {
+                targetCtx.fillStyle = "rgba(255,248,210,0.85)";
+                targetCtx.fillRect(px, py, scale, scale);
+              }
+              continue;
+            }
+          }
+          targetCtx.fillStyle = "rgba(255,198,72,0.68)";
+          targetCtx.fillRect(px + 1, py + 1, scale, scale);
+          targetCtx.fillStyle = r < 2 ? "#fc4a34" : (r < 5 ? "#e8302a" : "#ca2226");
+          targetCtx.fillRect(px, py, scale, scale);
+          if (r === 0) {
+            targetCtx.fillStyle = "rgba(255,222,128,0.88)";
+            targetCtx.fillRect(px, py, scale, 1);
+          }
+          gCtx.fillStyle = "rgba(255, 86, 54, 0.55)";
+          gCtx.fillRect(px, py, scale, scale);
+        }
+      }
+      x += 5 * scale + gap;
+    }
+
+    const sf = smoothstep(t, 8.3, 9.2);
+    if (sf > 0) {
+      drawSparkle(targetCtx, startX - 32, startY + 14, 10 * (0.72 + 0.28 * Math.sin(t * 4.5)), "#ffa662", sf);
+      drawSparkle(targetCtx, startX + totalW + 30, startY + 14, 10 * (0.72 + 0.28 * Math.sin(t * 4.5 + 1.8)), "#fff4c4", sf);
+    }
+  }
+
+  function drawGiftsAndCast(targetCtx, t) {
+    targetCtx.fillStyle = `rgba(0,0,0,${0.42 * smoothstep(t, 0.2, 2.5)})`;
+    targetCtx.beginPath(); targetCtx.ellipse(272, GROUND_Y + 1, 70, 7, 0, 0, Math.PI * 2); targetCtx.fill();
+
+    drawSprite(targetCtx, GIFT_CENTER, 272, GROUND_Y + 1, 3, smoothstep(t, 0.05, 1.15));
+    drawSprite(targetCtx, GIFT_LEFT, 234, GROUND_Y + 1, 3, smoothstep(t, 0.75, 1.85));
+    drawSprite(targetCtx, GIFT_RIGHT, 310, GROUND_Y + 1, 3, smoothstep(t, 1.35, 2.40));
+
+    const cast = [
+      { sp: BUNNY_SANTA, cx: 74, t0: 11.6, t1: 12.9, br: 5, ph: 0.0, w: 16 },
+      { sp: BUNNY_MINT,  cx: 152, t0: 12.4, t1: 13.7, br: 5, ph: 1.4, w: 16 },
+      { sp: BUNNY_PINK,  cx: 368, t0: 13.2, t1: 14.5, br: 5, ph: 2.8, w: 16 },
+      { sp: SANTA,       cx: 456, t0: 14.0, t1: 15.4, br: 6, ph: 4.1, w: 20 }
+    ];
+    for (const c of cast) {
+      const rev = smoothstep(t, c.t0, c.t1);
+      if (rev <= 0) continue;
+      const hop = t > c.t1 ? -Math.abs(Math.sin((t - c.t1) * 3.1 + c.ph)) * 4 : 0;
+      const wave = t > c.t1 && Math.sin((t - c.t1) * 4.2 + c.ph) > 0.3 ? -2 : 0;
+      const blink = ((t + c.ph) % 3.4) > 3.22;
+      targetCtx.fillStyle = `rgba(0,0,0,${0.38 * rev})`;
+      targetCtx.beginPath(); targetCtx.ellipse(c.cx, GROUND_Y + 1, c.w * 1.4, 5.5, 0, 0, Math.PI * 2); targetCtx.fill();
+      drawSprite(targetCtx, c.sp, c.cx, GROUND_Y + hop, 3, rev, { blink, blinkRow: c.br, waveShift: wave });
+    }
+
+    if (t > 14.8) {
+      const hf = smoothstep(t, 14.8, 15.6);
+      const hy = GROUND_Y - 64 + Math.sin(t * 3.2) * 3;
+      targetCtx.fillStyle = `rgba(255,96,152,${0.9 * hf})`;
+      for (const [hx, off] of [[342, 0], [392, -6]]) {
+        targetCtx.fillRect(hx, hy + off, 2, 2); targetCtx.fillRect(hx + 4, hy + off, 2, 2);
+        targetCtx.fillRect(hx, hy + off + 2, 6, 2); targetCtx.fillRect(hx + 2, hy + off + 4, 2, 2);
+      }
+    }
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  function drawBadge(targetCtx, t) {
+    const label = RECIPIENT.slice(0, 12);
+    targetCtx.save();
+    targetCtx.font = "bold italic 20px Georgia, 'Times New Roman', serif";
+    const textW = targetCtx.measureText(label).width;
+    const bw = Math.max(100, textW + 58), bh = 44;
+    const bob = Math.sin(t * 1.8) * 2;
+    targetCtx.translate(W - 36 - bw / 2, 366 + bob);
+    targetCtx.rotate(-4 * Math.PI / 180);
+    roundRect(targetCtx, -bw / 2, -bh / 2, bw, bh, 14);
+    targetCtx.fillStyle = "rgba(104, 112, 138, 0.42)";
+    targetCtx.fill();
+    targetCtx.strokeStyle = "rgba(210, 222, 248, 0.36)";
+    targetCtx.lineWidth = 1;
+    targetCtx.stroke();
+    targetCtx.fillStyle = "#f6f9ff";
+    targetCtx.textAlign = "left";
+    targetCtx.textBaseline = "middle";
+    targetCtx.fillText(label, -bw / 2 + 14, 1);
+    drawSprite(targetCtx, MINI_BUNNY, bw / 2 - 22, 9, 3, 1);
+    targetCtx.restore();
+  }
+
+  function drawBooMessage(targetCtx, t) {
+    const fade = smoothstep(t, 17.0, 17.45);
+    if (fade <= 0) return;
+    const bob = Math.sin((t - 17.0) * 2.8) * 2.5;
+    const rise = (1 - fade) * 10;
+    const cx = 456, cy = 496 + bob + rise;
+    targetCtx.save();
+    targetCtx.globalAlpha = fade;
+    targetCtx.font = "bold 13px ui-monospace, Menlo, Consolas, monospace";
+    const tw = targetCtx.measureText(BUBBLE_MSG).width;
+    const bw = Math.max(84, tw + 26), bh = 30;
+    const x0 = cx - bw / 2, y0 = cy - bh / 2;
+
+    roundRect(targetCtx, x0, y0, bw, bh, 8);
+    targetCtx.fillStyle = "#fcfaf2";
+    targetCtx.fill();
+    targetCtx.strokeStyle = "#343c4e";
+    targetCtx.lineWidth = 2;
+    targetCtx.stroke();
+
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx - 5, y0 + bh - 1);
+    targetCtx.lineTo(cx + 5, y0 + bh - 1);
+    targetCtx.lineTo(cx, y0 + bh + 8);
+    targetCtx.closePath();
+    targetCtx.fillStyle = "#fcfaf2";
+    targetCtx.fill();
+
+    targetCtx.fillStyle = "#1c2230";
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+    targetCtx.fillText(BUBBLE_MSG, cx, cy + 0.5);
+    targetCtx.restore();
+  }
+
+  const KW = new Set(["def","if","not","return","for","in","is","None","bool","float","tuple","SHOW_CODE"]);
+  const TY = new Set(["Image","Array","Editor","ImageFilter","np"]);
+  const TOK_RE = /(""".*?"""|".*?"|\b\w+\b|\s+|.)/g;
+
+  function drawEditor(t) {
+    const mx = 14, my = SCENE_H + 6, mw = W - 28, mh = PANEL_H - 18;
+    roundRect(ctx, mx, my, mw, mh, 14);
+    ctx.fillStyle = "#0d1119";
+    ctx.fill();
+    ctx.strokeStyle = "#262e3e";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.save();
+    roundRect(ctx, mx, my, mw, 34, 14);
+    ctx.clip();
+    ctx.fillStyle = "#141924";
+    ctx.fillRect(mx, my, mw, 34);
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(mx + 1, my + 34); ctx.lineTo(mx + mw - 1, my + 34);
+    ctx.strokeStyle = "#242c3a"; ctx.stroke();
+
+    ["#ff5f56", "#ffbd2e", "#27c93f"].forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(mx + 18 + i * 16, my + 18, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#e0e6f0"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("Christmas", mx + mw / 2, my + 18);
+
+    // Gõ tự động đồng bộ t
+    let rem = Math.floor(Math.min(TOTAL_CODE_CHARS, t * 62));
+    let activeLine = 0;
+    const shown = [];
+    for (let i = 0; i < EDITOR_LINES.length; i++) {
+      if (rem <= 0) break;
+      const line = EDITOR_LINES[i];
+      if (rem >= line.length + 1) {
+        shown.push(line); rem -= line.length + 1; activeLine = i + 1;
+      } else {
+        shown.push(line.slice(0, rem)); activeLine = i; rem = 0;
+      }
+    }
+
+    const lineH = 18;
+    const maxVis = Math.floor((mh - 50) / lineH);
+    const startIdx = Math.max(0, activeLine - maxVis + 2);
+    ctx.font = "11px ui-monospace, Menlo, Consolas, monospace";
+    ctx.textBaseline = "top";
+
+    for (let row = 0; row < maxVis; row++) {
+      const li = startIdx + row;
+      if (li >= shown.length) break;
+      const y = my + 44 + row * lineH;
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#4e5a72";
+      ctx.fillText(String(li + 1), mx + 30, y);
+
+      ctx.textAlign = "left";
+      let x = mx + 42, prev = "";
+      const toks = shown[li].match(TOK_RE) || [];
+      for (const tok of toks) {
+        let col = "#cdd6e4";
+        if (tok.startsWith('"""') || tok.startsWith('"')) col = "#98c379";
+        else if (KW.has(tok)) col = "#c678dd";
+        else if (TY.has(tok)) col = "#e5c07b";
+        else if (prev === "def") col = "#61afef";
+        else if (/^\d+(\.\d+)?$/.test(tok)) col = "#d19a66";
+        else if (/^[():,.[\]*=+<>/-]$/.test(tok)) col = "#abb2bf";
+        if (tok.trim()) {
+          ctx.fillStyle = col;
+          ctx.fillText(tok, x, y);
+          prev = tok;
+        }
+        x += ctx.measureText(tok).width;
+      }
+      if (li === shown.length - 1 && Math.floor(t * 2.5) % 2 === 0) {
+        ctx.fillStyle = "#b9e1ff";
+        ctx.fillRect(x + 1, y + 1, 2.2, 12);
+      }
+    }
+  }
+
+  // Hộp nhạc Giáng sinh nhẹ bằng Web Audio API (Jingle Bells)
+  let audioCtx = null, musicTimer = null, musicOn = false;
+  const melody = [
+    [659,0.25],[659,0.25],[659,0.5],[659,0.25],[659,0.25],[659,0.5],
+    [659,0.25],[784,0.25],[523,0.35],[587,0.15],[659,0.85],
+    [698,0.25],[698,0.25],[698,0.35],[698,0.15],[698,0.25],[659,0.25],[659,0.25],[659,0.12],[659,0.12],
+    [659,0.25],[587,0.25],[587,0.25],[659,0.25],[587,0.5],[784,0.5]
+  ];
+  let noteIdx = 0;
+  function playNextNote() {
+    if (!musicOn || !audioCtx) return;
+    const [freq, dur] = melody[noteIdx++ % melody.length];
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur * 1.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur * 1.2);
+    musicTimer = setTimeout(playNextNote, dur * 1000);
+  }
+  function toggleMusic(btn) {
+    musicOn = !musicOn;
+    btn.classList.toggle("active", musicOn);
+    if (musicOn) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      playNextNote();
+    } else clearTimeout(musicTimer);
+  }
+
+  // Nút điều khiển
+  let t = 0, paused = false, lastTs = performance.now();
+  const btnPause = document.getElementById("btnPause");
+  const btnCode = document.getElementById("btnCode");
+  const btnMusic = document.getElementById("btnMusic");
+  btnCode.classList.toggle("active", showCode);
+
+  document.getElementById("btnReplay").onclick = () => { t = 0; paused = false; btnPause.textContent = "⏸"; };
+  btnPause.onclick = () => { paused = !paused; btnPause.textContent = paused ? "▶" : "⏸"; };
+  btnCode.onclick = () => { showCode = !showCode; btnCode.classList.toggle("active", showCode); };
+  btnMusic.onclick = () => toggleMusic(btnMusic);
+
+  function renderFrame(now) {
+    const dt = Math.min(0.08, (now - lastTs) / 1000);
+    lastTs = now;
+    if (!paused) {
+      t = (t + dt) % (DURATION + 2.0);
+    }
+
+    ctx.fillStyle = "#04070d";
+    ctx.fillRect(0, 0, W, H);
+    const offsetY = showCode ? 0 : Math.floor((H - SCENE_H) / 2);
+
+    gCtx.clearRect(0, 0, W, SCENE_H);
+
+    ctx.save();
+    ctx.translate(0, offsetY);
+    ctx.drawImage(bgCanvas, 0, 0);
+
+    drawAsciiLayer(ctx, t);
+    drawStarCrown(ctx, t);
+    drawBanner(ctx, t);
+
+    // Áp 2 lớp bloom phát sáng mềm
+    gsCtx.clearRect(0, 0, glowSmall.width, glowSmall.height);
+    gsCtx.drawImage(glowSrc, 0, 0, glowSmall.width, glowSmall.height);
+    gtCtx.clearRect(0, 0, glowTiny.width, glowTiny.height);
+    gtCtx.drawImage(glowSmall, 0, 0, glowTiny.width, glowTiny.height);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.62;
+    ctx.drawImage(glowSmall, 0, 0, W, SCENE_H);
+    ctx.globalAlpha = 0.52;
+    ctx.drawImage(glowTiny, 0, 0, W, SCENE_H);
+    ctx.restore();
+
+    drawGiftsAndCast(ctx, t);
+    drawBadge(ctx, t);
+    if (t >= 17.0) drawBooMessage(ctx, t);
+
+    // Vẽ hạt lấp lánh khi người xem chạm tay vào màn hình
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const p = bursts[i];
+      p.life -= dt;
+      if (p.life <= 0) { bursts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt;
+      drawSparkle(ctx, p.x, p.y - offsetY, 4 * p.life, p.col, p.life);
+    }
+    ctx.restore();
+
+    if (showCode) drawEditor(t);
+    requestAnimationFrame(renderFrame);
+  }
+  requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>
