@@ -13,6 +13,7 @@ html,body{width:100%;height:100%;background:#02040a;overflow:hidden;display:flex
 canvas{width:100%;height:100%;display:block;border-radius:14px;box-shadow:0 20px 70px rgba(0,0,0,.78),0 0 0 1px rgba(130,175,220,.12);touch-action:manipulation}
 .controls{position:absolute;right:12px;top:12px;display:flex;gap:7px;z-index:10;opacity:0;pointer-events:none;transition:opacity .4s}
 .controls.visible{opacity:.78;pointer-events:auto}
+.controls:hover{opacity:1}
 .btn{border:1px solid rgba(180,210,255,.28);background:rgba(14,20,34,.65);color:#e6f1ff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer;user-select:none}
 .btn.active{border-color:rgba(104,232,214,.75);color:#7ef7eb}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(104,232,214,.42)}50%{box-shadow:0 0 14px 3px rgba(104,232,214,.22)}}
@@ -20,7 +21,7 @@ canvas{width:100%;height:100%;display:block;border-radius:14px;box-shadow:0 20px
 .splash{position:absolute;inset:0;z-index:20;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px;text-align:center;background:radial-gradient(circle at 50% 42%,rgba(22,54,68,.42),rgba(4,7,14,.72) 72%);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);transition:opacity .65s}
 .splash.hide{opacity:0;pointer-events:none}
 .splash-tag{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:rgba(162,238,232,.88)}
-.splash-title{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(20px,5.2vw,26px);line-height:1.4;color:#f7fbff;text-shadow:0 2px 18px rgba(126,247,235,.3)}
+.splash-title{font-family:'Times New Roman','Noto Serif',serif;font-style:italic;font-size:clamp(21px,5.4vw,27px);line-height:1.4;color:#f7fbff;text-shadow:0 2px 18px rgba(126,247,235,.3)}
 .splash-from{font-size:12px;line-height:1.5;color:rgba(255,198,214,.92)}
 .splash-sub{font-size:11.5px;line-height:1.5;color:rgba(210,224,245,.75);max-width:260px}
 .open-btn{margin-top:4px;border:1px solid rgba(154,247,238,.55);background:linear-gradient(135deg,rgba(229,64,86,.92),rgba(255,118,128,.88));color:#fff;font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:14px;padding:12px 24px;border-radius:999px;cursor:pointer;box-shadow:0 10px 30px rgba(235,58,86,.42),0 0 20px rgba(110,236,226,.2)}
@@ -35,10 +36,10 @@ canvas{width:100%;height:100%;display:block;border-radius:14px;box-shadow:0 20px
     <source src="nhac.m4a" type="audio/mp4" />
   </audio>
   <div class="controls" id="controls">
-    <button type="button" class="btn" id="btnReplay">↻</button>
-    <button type="button" class="btn" id="btnPause">⏸</button>
-    <button type="button" class="btn" id="btnCode">{ }</button>
-    <button type="button" class="btn" id="btnMusic">♪</button>
+    <button type="button" class="btn" id="btnReplay" title="Xem lại từ đầu">↻</button>
+    <button type="button" class="btn" id="btnPause" title="Tạm dừng / Tiếp tục">⏸</button>
+    <button type="button" class="btn" id="btnCode" title="Ẩn / Hiện khung code">{ }</button>
+    <button type="button" class="btn" id="btnMusic" title="Bật / Tắt nhạc">♪</button>
   </div>
   <div class="splash" id="splash">
     <div class="splash-tag">Merry Christmas</div>
@@ -66,7 +67,7 @@ if(q.get("to")){$("splashTitle").textContent=BADGE_LABEL+" “"+RECIPIENT+"” �
 if(q.get("from")||CUSTOM_MSG){$("splashFrom").textContent=BUBBLE_LABEL+" "+BUBBLE_MSG;}
 
 const W=540,H=960,SCENE_H=680,PANEL_H=H-SCENE_H,COLS=90,ROWS=68,CW=6,CH=10,GROUND_Y=602;
-const canvas=$("scene"),ctx=canvas.getContext("2d"),dpr=Math.min(devicePixelRatio||1,2);
+const canvas=$("scene"),ctx=canvas.getContext("2d"),dpr=2;
 canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
 const mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return[c,c.getContext("2d")];};
 const [glowSrc,gCtx]=mk(W,SCENE_H),[glowSmall,gsCtx]=mk(Math.round(W/3),Math.round(SCENE_H/3)),[glowTiny,gtCtx]=mk(Math.round(W/6),Math.round(SCENE_H/6)),[bgCanvas,bCtx]=mk(W,SCENE_H);
@@ -229,13 +230,15 @@ function drawCast(tc,tt){
 }
 function drawBadge(tc,tt){
   const l1=BADGE_LABEL.slice(0,18),l2=RECIPIENT.slice(0,28);tc.save();
-  tc.font="italic 11px Georgia,'Times New Roman',serif";const w1=tc.measureText(l1).width;
-  tc.font="bold italic 14px Georgia,'Times New Roman',serif";const w2=tc.measureText(l2).width;
-  const bw=Math.max(112,Math.max(w1,w2)+52),bh=48;
+  const f1="italic 12px 'Times New Roman','Noto Serif',serif",f2="bold italic 14.5px 'Times New Roman','Noto Serif',serif";
+  tc.font=f1;const w1=tc.measureText(l1).width;
+  tc.font=f2;const w2=tc.measureText(l2).width;
+  const bw=Math.max(116,Math.max(w1,w2)+52),bh=50;
   tc.translate(W-16-bw/2,328+Math.sin(tt*1.8)*2);tc.rotate(-4*Math.PI/180);
   rrPath(tc,-bw/2,-bh/2,bw,bh,14);tc.fillStyle="rgba(104,112,138,.42)";tc.fill();tc.strokeStyle="rgba(210,222,248,.36)";tc.lineWidth=1;tc.stroke();
-  tc.textAlign="left";tc.textBaseline="middle";tc.font="italic 11px Georgia,'Times New Roman',serif";tc.fillStyle="rgba(220,238,255,.88)";tc.fillText(l1,-bw/2+13,-8);
-  tc.font="bold italic 14px Georgia,'Times New Roman',serif";tc.fillStyle="#f6f9ff";tc.fillText(l2,-bw/2+13,9);
+  tc.textAlign="left";tc.textBaseline="middle";
+  tc.font=f1;tc.fillStyle="rgba(220,238,255,.88)";tc.fillText(l1,-bw/2+13,-9);
+  tc.font=f2;tc.fillStyle="#f6f9ff";tc.fillText(l2,-bw/2+13,9.5);
   sprite(tc,MINI_B,bw/2-20,9,3,1);tc.restore();
 }
 function drawMsg(tc,tt){
@@ -283,7 +286,7 @@ if(srcs.length)srcs[srcs.length-1].addEventListener("error",()=>{bgmBroken=true;
 const MEL=[[659,.25],[659,.25],[659,.5],[659,.25],[659,.25],[659,.5],[659,.25],[784,.25],[523,.35],[587,.15],[659,.85],[698,.25],[698,.25],[698,.35],[698,.15],[698,.25],[659,.25],[659,.25],[659,.12],[659,.12],[659,.25],[587,.25],[587,.25],[659,.25],[587,.5],[784,.5]];
 function nextNote(){if(!musicOn||!fallbackOn||!audioCtx||paused)return;const[f,d]=MEL[noteIdx++%MEL.length],o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.06,audioCtx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+d*1.15);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d*1.2);musicTimer=setTimeout(nextNote,d*1000);}
 function stopFb(){fallbackOn=false;clearTimeout(musicTimer);}
-function startFb(){if(fallbackOn)return;try{fallbackOn=true;if(!audioCtx)audioCtx=new(AudioContext||webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();nextNote();}catch(_){}}
+function startFb(){if(fallbackOn)return;try{fallbackOn=true;if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();nextNote();}catch(_){}}
 function pauseAudio(){try{bgm.pause();}catch(_){}stopFb();}
 function startMusic(){
   musicOn=true;btnMusic.classList.add("active","playing");
